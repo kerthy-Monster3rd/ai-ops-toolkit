@@ -54,6 +54,7 @@ def _run(
 
 def suite_static() -> str:
     _run(["bash", "-n", str(SCRIPTS_DIR / "bootstrap-sandbox.sh")])
+    _run(["bash", "-n", str(SCRIPTS_DIR / "termux-tunnel.sh")])
     _run(["ruff", "check", str(SCRIPTS_DIR)])
     _run(["ruff", "format", "--check", str(SCRIPTS_DIR)])
     _run(["pyright", str(SCRIPTS_DIR)])
@@ -904,6 +905,81 @@ def suite_register_project_and_coverage_config() -> str:
     )
 
 
+def suite_termux_tunnel_e2e() -> str:
+    tunnel_sh = str(SCRIPTS_DIR / "termux-tunnel.sh")
+    with tempfile.TemporaryDirectory(prefix="st-tunnel-") as tmp:
+        mock_cf = Path(tmp) / "cloudflared"
+        mock_cf.write_text(
+            "#!/usr/bin/env bash\n"
+            'if [[ "$1" == "--version" ]]; then echo \'cloudflared version 2026.1.0\'; exit 0; fi\n'
+            'echo "MOCK_CF_ARGS: $*"\n',
+            encoding="utf-8",
+        )
+        mock_cf.chmod(0o755)
+        base_env = {
+            **os.environ,
+            "CLOUDFLARED_BIN": str(mock_cf),
+            "TUNNEL_LOG_DIR": str(Path(tmp) / "logs"),
+            "GEMBRIDGE_PORT": "8765",
+        }
+
+        # 1. doctor check
+        p_doc = _run(["bash", tunnel_sh, "doctor"], env=base_env)
+        doc = json.loads(p_doc.stdout)
+        assert (
+            doc["passed"] is True
+            and doc["mode"] == "quick"
+            and doc["protocol"] == "http2"
+        )
+
+        # 2. quick mode dry-run & --once execution
+        p_dry = _run(["bash", tunnel_sh, "start", "--dry-run"], env=base_env)
+        dry = json.loads(p_dry.stdout)
+        assert dry["dryRun"] is True and dry["mode"] == "quick"
+        assert "--protocol http2 --url http://127.0.0.1:8765" in dry["cmd"]
+
+        p_once = _run(["bash", tunnel_sh, "start", "--once"], env=base_env)
+        assert (
+            "MOCK_CF_ARGS: tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:8765"
+            in p_once.stdout
+        )
+
+        # 3. named token file mode (never exposes token in dry-run)
+        tok_file = Path(tmp) / "cf-token"
+        tok_file.write_text("dummy-test-token-value\n", encoding="utf-8")
+        named_env = {**base_env, "CF_TOKEN_FILE": str(tok_file)}
+        p_named_dry = _run(["bash", tunnel_sh, "start", "--dry-run"], env=named_env)
+        named_dry = json.loads(p_named_dry.stdout)
+        assert (
+            named_dry["mode"] == "named"
+            and "dummy-test-token-value" not in named_dry["cmd"]
+        )
+
+        p_named_once = _run(["bash", tunnel_sh, "start", "--once"], env=named_env)
+        assert "run --token dummy-test-token-value" in p_named_once.stdout
+
+        # 4. negative tests: invalid port, invalid protocol, missing binary
+        _run(
+            ["bash", tunnel_sh, "start", "--dry-run"],
+            env={**base_env, "GEMBRIDGE_PORT": "80"},
+            expect_ok=False,
+        )
+        _run(
+            ["bash", tunnel_sh, "start", "--dry-run"],
+            env={**base_env, "CF_PROTOCOL": "ftp"},
+            expect_ok=False,
+        )
+        _run(
+            ["bash", tunnel_sh, "start", "--dry-run"],
+            env={**base_env, "CLOUDFLARED_BIN": "/nonexistent/cf"},
+            expect_ok=False,
+        )
+
+    return (
+        "termux-tunnel.sh doctor, quick/named HTTP/2 modes & negative guards verified"
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Meta-CI self-test & regression harness for _ai-ops (v6.4)."
@@ -927,6 +1003,7 @@ def main() -> int:
         ("go_rust_boundaries", suite_go_rust_boundaries),
         ("bootstrap_probe", suite_bootstrap_probe),
         ("dotfile_sync_and_redaction_guard", suite_dotfile_sync_and_redaction_guard),
+        ("termux_tunnel_e2e", suite_termux_tunnel_e2e),
     ]
     if not args.quick:
         plan.extend(

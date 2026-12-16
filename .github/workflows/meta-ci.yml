@@ -1,0 +1,47 @@
+name: Meta-CI Self-Test & L4 Audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: meta-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  meta-ci:
+    name: Meta-CI Full Regression (v6.4)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22.12"
+      - name: Install toolchain & visual dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install ruff pyright pytest pytest-cov pip-audit pillow numpy websockets requests
+          npm install -g pnpm
+      - name: Run L4 secret & diff audit on _ai-ops
+        run: python3 scripts/secret-and-diff-audit.py --repo .
+      - name: Run full 10-suite Meta-CI regression
+        run: python3 scripts/self-test.py --json-out /tmp/meta-ci-report.json
+      - name: Upload Meta-CI report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: meta-ci-report
+          path: /tmp/meta-ci-report.json
+          if-no-files-found: ignore

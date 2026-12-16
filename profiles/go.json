@@ -1,0 +1,17 @@
+{
+  "profile": "go",
+  "runtime": {
+    "required": ["go", "git"],
+    "minGo": "1.22"
+  },
+  "install": "go mod download",
+  "gates": {
+    "L1_static": [
+      "go vet ./..."
+    ],
+    "L2_test_and_build": [
+      "go test -race -cover ./..."
+    ],
+    "L4_audit": "python3 _ai-ops/scripts/secret-and-diff-audit.py --repo ."
+  }
+}

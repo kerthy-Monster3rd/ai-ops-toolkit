@@ -1,0 +1,12 @@
+# Local workspace registry (contains machine paths & private repo URLs)
+PROJECTS.json
+
+# Python / OS / Editor caches
+__pycache__/
+*.py[cod]
+*.tmp
+.pytest_cache/
+.ruff_cache/
+.venv/
+.DS_Store
+.visual-ci-out/

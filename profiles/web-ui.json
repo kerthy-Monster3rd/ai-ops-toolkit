@@ -1,0 +1,23 @@
+{
+  "profile": "web-ui",
+  "runtime": {
+    "required": ["python3", "chromium"],
+    "optional": ["ffmpeg"],
+    "pythonPackages": ["PIL", "numpy", "websockets", "requests"]
+  },
+  "gates": {
+    "L3_visual": "python3 _ai-ops/scripts/visual-smoke.py",
+    "L4_audit": "python3 _ai-ops/scripts/secret-and-diff-audit.py --repo ."
+  },
+  "viewports": [
+    { "name": "desktop", "width": 1280, "height": 800, "dpr": 2.0 },
+    { "name": "mobile", "width": 390, "height": 844, "dpr": 2.0 }
+  ],
+  "assertions": {
+    "maxConsoleErrors": 0,
+    "maxPageErrors": 0,
+    "maxHttpErrors": 0,
+    "allowHorizontalOverflow": false,
+    "minLumaStd": 2.0
+  }
+}

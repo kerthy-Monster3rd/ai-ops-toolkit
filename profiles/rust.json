@@ -1,0 +1,17 @@
+{
+  "profile": "rust",
+  "runtime": {
+    "required": ["cargo", "rustc", "git"]
+  },
+  "install": "cargo fetch",
+  "gates": {
+    "L1_static": [
+      "cargo fmt --check",
+      "cargo clippy --all-targets -- -D warnings"
+    ],
+    "L2_test_and_build": [
+      "cargo test"
+    ],
+    "L4_audit": "python3 _ai-ops/scripts/secret-and-diff-audit.py --repo ."
+  }
+}

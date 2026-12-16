@@ -1,0 +1,47 @@
+name: CI Gate (L1-L2)
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Uncomment and adapt the job matching your project profile.
+  ts-node-gate:
+    name: L1-L2 TypeScript / Node Gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - name: Install dependencies
+        run: npm ci
+      - name: Run unified L1-L2 check
+        run: npm run check
+
+  # python-gate:
+  #   name: L1-L2 Python Gate
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - uses: actions/setup-python@v5
+  #       with:
+  #         python-version: "3.11"
+  #     - name: Install dependencies
+  #       run: pip install -e ".[dev]"
+  #     - name: Run unified L1-L2 check
+  #       run: |
+  #         ruff check .
+  #         ruff format --check .
+  #         pyright
+  #         pytest --cov --cov-fail-under=70

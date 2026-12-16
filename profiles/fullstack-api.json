@@ -1,0 +1,39 @@
+{
+  "profile": "fullstack-api",
+  "runtime": {
+    "required": ["node", "npm", "python3", "pip3", "chromium", "git"],
+    "minNodeMajor": 20,
+    "minPython": "3.11",
+    "pythonPackages": ["PIL", "numpy", "websockets", "requests"],
+    "optionalSandboxTools": ["rg", "uv", "ruff", "pyright", "pytest", "ffmpeg"]
+  },
+  "gates": {
+    "L1_static": [
+      "ruff check .",
+      "ruff format --check .",
+      "pyright",
+      "npm run check"
+    ],
+    "L2_test_and_build": [
+      "pytest --cov=src --cov-fail-under=70",
+      "npm run build"
+    ],
+    "L3_visual": "python3 _ai-ops/scripts/visual-smoke.py --dist dist",
+    "L4_audit": "python3 _ai-ops/scripts/secret-and-diff-audit.py --repo ."
+  },
+  "defaultCoverage": {
+    "lines": 70,
+    "branches": 60
+  },
+  "viewports": [
+    { "name": "01-desktop", "width": 1280, "height": 800, "dpr": 2.0 },
+    { "name": "02-mobile", "width": 390, "height": 844, "dpr": 2.0 }
+  ],
+  "assertions": {
+    "maxConsoleErrors": 0,
+    "maxPageErrors": 0,
+    "maxHttpErrors": 0,
+    "allowHorizontalOverflow": false,
+    "minLumaStd": 2.0
+  }
+}

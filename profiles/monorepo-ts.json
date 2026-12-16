@@ -1,0 +1,28 @@
+{
+  "profile": "monorepo-ts",
+  "runtime": {
+    "required": ["node", "pnpm", "git"],
+    "minNodeMajor": 20
+  },
+  "install": "pnpm install --frozen-lockfile",
+  "gates": {
+    "L1_static": [
+      "pnpm -r run lint",
+      "pnpm -r run typecheck"
+    ],
+    "L2_test_and_build": [
+      "pnpm -r run test",
+      "pnpm -r run build"
+    ],
+    "L4_audit": "python3 _ai-ops/scripts/secret-and-diff-audit.py --repo ."
+  },
+  "defaultCoverage": {
+    "lines": 70,
+    "branches": 60
+  },
+  "redlines": {
+    "forbidAny": true,
+    "forbidSuppressions": ["@ts-ignore", "@ts-expect-error", "@ts-nocheck", "biome-ignore", "eslint-disable"],
+    "forbidDangerousDom": ["innerHTML", "outerHTML", "insertAdjacentHTML", "dangerouslySetInnerHTML", "eval(", "new Function", "document.write"]
+  }
+}

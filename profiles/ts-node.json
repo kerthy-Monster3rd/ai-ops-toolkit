@@ -1,0 +1,32 @@
+{
+  "profile": "ts-node",
+  "runtime": {
+    "required": ["node", "npm", "git"],
+    "minNodeMajor": 18,
+    "recommendedNodeMajor": 20
+  },
+  "install": "npm ci",
+  "gates": {
+    "L1_static": [
+      "tsc --build",
+      "biome lint --error-on-warnings .",
+      "biome format ."
+    ],
+    "L2_test_and_build": [
+      "vitest run --coverage",
+      "npm run build"
+    ],
+    "L4_audit": "python3 _ai-ops/scripts/secret-and-diff-audit.py --repo ."
+  },
+  "defaultCoverage": {
+    "lines": 70,
+    "functions": 75,
+    "branches": 60,
+    "statements": 70
+  },
+  "redlines": {
+    "forbidAny": true,
+    "forbidSuppressions": ["@ts-ignore", "@ts-expect-error", "@ts-nocheck", "biome-ignore", "eslint-disable"],
+    "forbidDangerousDom": ["innerHTML", "outerHTML", "insertAdjacentHTML", "dangerouslySetInnerHTML", "eval(", "new Function", "document.write"]
+  }
+}

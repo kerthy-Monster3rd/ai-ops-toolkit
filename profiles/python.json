@@ -1,0 +1,28 @@
+{
+  "profile": "python",
+  "runtime": {
+    "required": ["python3", "pip3", "git"],
+    "minPython": "3.11",
+    "optionalSandboxTools": ["uv", "ruff", "pyright", "pytest"]
+  },
+  "install": "pip install -e .[dev]",
+  "gates": {
+    "L1_static": [
+      "ruff check .",
+      "ruff format --check .",
+      "pyright"
+    ],
+    "L2_test_and_build": [
+      "pytest --cov --cov-fail-under=70"
+    ],
+    "L4_audit": "python3 _ai-ops/scripts/secret-and-diff-audit.py --repo ."
+  },
+  "defaultCoverage": {
+    "lines": 70,
+    "branches": 60
+  },
+  "redlines": {
+    "forbidSuppressions": ["# noqa", "# type: ignore", "pytest.mark.skip"],
+    "forbidDangerousCalls": ["eval(", "exec(", "shell=True", "pickle.loads("]
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 6,
+  "workspaceRoot": "/path/to/your/repos",
+  "executionPolicy": "cloud-sandbox-first",
+  "docs": {
+    "toolbox": "_ai-ops/TOOLBOX.md",
+    "checklist": "_ai-ops/CHECKLIST.md",
+    "greenfield": "_ai-ops/GREENFIELD.md",
+    "securityAndSync": "_ai-ops/SECURITY_AND_SYNC.md"
+  },
+  "profilesDir": "_ai-ops/profiles",
+  "templatesDir": "_ai-ops/templates",
+  "scriptsDir": "_ai-ops/scripts",
+  "scripts": {
+    "bootstrap": "_ai-ops/scripts/bootstrap-sandbox.sh",
+    "bootstrapPy": "_ai-ops/scripts/bootstrap.py",
+    "packOps": "_ai-ops/scripts/pack-ops.py",
+    "runGates": "_ai-ops/scripts/run-gates.py",
+    "scaffoldGreenfield": "_ai-ops/scripts/scaffold-greenfield.py",
+    "apiSmoke": "_ai-ops/scripts/api-smoke.py",
+    "boundaryCheck": "_ai-ops/scripts/boundary-check.py",
+    "visualSmoke": "_ai-ops/scripts/visual-smoke.py",
+    "l4Audit": "_ai-ops/scripts/secret-and-diff-audit.py",
+    "syncManifest": "_ai-ops/scripts/sync-manifest.py",
+    "registerProject": "_ai-ops/scripts/register-project.py",
+    "selfTest": "_ai-ops/scripts/self-test.py"
+  },
+  "projects": [
+    {
+      "name": "example-service",
+      "repoUrl": "https://github.com/your-org/example-service.git",
+      "visibility": "public",
+      "defaultBranch": "main",
+      "profile": "fullstack-api",
+      "runtime": "python >= 3.11 + node >= 20",
+      "sandboxInstall": "pip install -e .[dev]",
+      "sandboxCheck": "ruff check . && ruff format --check . && pyright",
+      "sandboxTest": "pytest --cov=src --cov-fail-under=70",
+      "sandboxVisual": "python3 ../_ai-ops/scripts/visual-smoke.py --dist dist --config visual-smoke.json",
+      "visualAcceptance": "required (Desktop 1280x800 + Mobile 390x844, 0 console/page errors)",
+      "governanceDoc": "example-service/GEMINI.md",
+      "notes": "Copy this file to PROJECTS.json locally and register projects via register-project.py."
+    }
+  ]
+}

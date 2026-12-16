@@ -899,7 +899,9 @@ def suite_register_project_and_coverage_config() -> str:
         )
         assert json.loads(p_cov_pass.stdout)["passed"] is True
 
-    return "register-project.py CRUD & config-driven Python coverageThreshold E2E verified"
+    return (
+        "register-project.py CRUD & config-driven Python coverageThreshold E2E verified"
+    )
 
 
 def main() -> int:

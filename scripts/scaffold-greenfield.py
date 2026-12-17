@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Greenfield 0 -> 1 Commercial Five-Piece Foundation Scaffolder (v6.4).
+"""Greenfield 0 -> 1 Commercial Five-Piece Foundation Scaffolder (v7.0).
 
 Generates a production-grade initial repository skeleton that passes L1-L4
 immediately on Commit #1 across ALL 7 profiles:
   - python: Ruff + Pyright + Pytest (--cov >= 70%) + Boundary Gate
   - web-ui: Static HTML5/CSS + Headless Chromium CDP visual-smoke.json + visualBaselineDir
-  - ts-node: Node 20 ESM (@ts-check) + tsconfig + biome.json + node:test + Boundary Gate
+  - ts-node: Node 22 ESM (@ts-check) + tsconfig + biome.json + node:test + Boundary Gate
   - fullstack-api: Python API (/health + api-smoke.json) + Web UI (visual-smoke.json + visualBaselineDir) + CI Gate
   - monorepo-ts: pnpm-workspace.yaml + packages/core + apps/web + tsconfig paths + Boundary Gate
   - go: go.mod + internal/core + cmd/app + Makefile + go vet / go test -race CI Gate
@@ -94,7 +94,7 @@ def render_gemini_md(name: str, profile: str, with_db: bool = False) -> str:
         check = "ruff check . && ruff format --check . && pyright && pytest --cov=src --cov-fail-under=70"
         l3 = "python3 ../_ai-ops/scripts/api-smoke.py --config api-smoke.json && python3 ../_ai-ops/scripts/visual-smoke.py --dist dist --config visual-smoke.json"
     elif profile == "monorepo-ts":
-        stack = "pnpm Workspace Monorepo + Node 20+ + TypeScript (strict/paths) + Biome + node:test"
+        stack = "pnpm Workspace Monorepo + Node 22+ + TypeScript (strict/paths) + Biome + node:test"
         install = "pnpm install --frozen-lockfile (when lockfile exists)"
         check = "npm run check"
         l3 = "npm test"
@@ -111,7 +111,7 @@ def render_gemini_md(name: str, profile: str, with_db: bool = False) -> str:
         check = "make check"
         l3 = "cargo test"
     else:
-        stack = "Node 20+ + TypeScript (strict / checkJs) + Biome + node:test"
+        stack = "Node 22+ + TypeScript (strict / checkJs) + Biome + node:test"
         install = "npm ci (optional when adding third-party deps)"
         check = "npm run check"
         l3 = "npm test"
@@ -175,8 +175,8 @@ jobs:
     name: L1-L2 Python Gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.11"
       - name: Install tools
@@ -209,8 +209,8 @@ jobs:
     name: L1-L2 Python API + Web Gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.11"
       - name: Install tools
@@ -245,7 +245,7 @@ jobs:
     name: Static Web UI Artifact Gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Verify static entry
         run: test -f dist/index.html && test -f visual-smoke.json
 """
@@ -270,10 +270,10 @@ jobs:
     name: L1-L2 Monorepo TS Gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "20"
+          node-version: "22"
       - name: Enable pnpm
         run: corepack enable pnpm
       - name: Install dependencies (if lockfile exists)
@@ -302,8 +302,8 @@ jobs:
     name: L1-L2 Go Gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version: "1.22"
       - name: Run L1-L2 gate
@@ -330,8 +330,8 @@ jobs:
     name: L1-L2 Rust Gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: rustfmt, clippy
       - name: Run L1-L2 gate
@@ -357,10 +357,10 @@ jobs:
     name: L1-L2 TypeScript / Node Gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "20"
+          node-version: "22"
       - name: Install dependencies (if lockfile exists)
         run: test -f package-lock.json && npm ci || true
       - name: Run unified L1-L2 check
@@ -396,8 +396,8 @@ jobs:
     name: Visual Regression ({name})
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.11"
       - name: Install headless visual dependencies
@@ -417,7 +417,7 @@ jobs:
           fi
       - name: Upload visual regression artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: visual-regression-artifacts
           path: .visual-ci-out/
@@ -709,7 +709,7 @@ def scaffold_ts_node(dest: Path, name: str, slug: str) -> None:
                 "version": "0.1.0",
                 "private": True,
                 "type": "module",
-                "engines": {"node": ">=20"},
+                "engines": {"node": ">=22.12.0"},
                 "scripts": {
                     "test": "node --test tests/*.test.mjs",
                     "check": "node scripts/check.mjs",
@@ -744,7 +744,7 @@ def scaffold_ts_node(dest: Path, name: str, slug: str) -> None:
     (dest / "biome.json").write_text(
         json.dumps(
             {
-                "$schema": "https://biomejs.dev/schemas/1.9.4/schema.json",
+                "$schema": "https://biomejs.dev/schemas/2.0.0/schema.json",
                 "linter": {"enabled": True, "rules": {"recommended": True}},
                 "formatter": {
                     "enabled": True,
@@ -825,7 +825,7 @@ def scaffold_monorepo_ts(dest: Path, name: str, slug: str) -> None:
                 "version": "0.1.0",
                 "private": True,
                 "type": "module",
-                "engines": {"node": ">=20"},
+                "engines": {"node": ">=22.12.0"},
                 "scripts": {
                     "test": "node --test packages/core/tests/*.test.mjs apps/web/tests/*.test.mjs",
                     "check": "node scripts/check.mjs",
@@ -1064,7 +1064,7 @@ def render_integration_db_workflow(profile: str, slug: str) -> str:
     db_url = _dev_postgres_url(db_name)
     if profile in ("python", "fullstack-api"):
         setup_and_run = (
-            "      - uses: actions/setup-python@v5\n"
+            "      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5\n"
             "        with:\n"
             '          python-version: "3.11"\n'
             "      - name: Install test tools\n"
@@ -1079,9 +1079,9 @@ def render_integration_db_workflow(profile: str, slug: str) -> str:
         )
     elif profile == "ts-node":
         setup_and_run = (
-            "      - uses: actions/setup-node@v4\n"
+            "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4\n"
             "        with:\n"
-            '          node-version: "20"\n'
+            '          node-version: "22"\n'
             "      - name: Verify Postgres & Redis readiness and run DB tests\n"
             "        env:\n"
             f"          DATABASE_URL: {db_url}\n"
@@ -1092,7 +1092,7 @@ def render_integration_db_workflow(profile: str, slug: str) -> str:
         )
     else:
         setup_and_run = (
-            "      - uses: actions/setup-go@v5\n"
+            "      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5\n"
             "        with:\n"
             '          go-version: "1.22"\n'
             "      - name: Verify Postgres & Redis readiness and run DB tests\n"
@@ -1145,7 +1145,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 {setup_and_run}"""
 
 

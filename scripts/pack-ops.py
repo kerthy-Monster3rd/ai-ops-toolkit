@@ -23,6 +23,14 @@ from pathlib import Path
 from typing import Any
 
 INCLUDE_DIRS = ("scripts", "profiles", "templates")
+INCLUDE_ROOT_FILES = (
+    "README.md",
+    "CHECKLIST.md",
+    "TOOLBOX.md",
+    "GREENFIELD.md",
+    "SECURITY_AND_SYNC.md",
+    "PROJECTS.example.json",
+)
 SKIP_NAMES = {"__pycache__", ".DS_Store"}
 SKIP_SUFFIXES = {".pyc", ".pyo"}
 
@@ -33,6 +41,10 @@ def sha256_bytes(data: bytes) -> str:
 
 def collect_ops_files(ops_dir: Path) -> list[Path]:
     files: list[Path] = []
+    for name in INCLUDE_ROOT_FILES:
+        cand = ops_dir / name
+        if cand.is_file():
+            files.append(cand)
     for sub in INCLUDE_DIRS:
         root = ops_dir / sub
         if not root.is_dir():
@@ -78,7 +90,7 @@ def build_bundle_payload(ops_dir: Path) -> dict[str, Any]:
 
     gz_bytes = buf.getvalue()
     return {
-        "schemaVersion": 5,
+        "schemaVersion": 7,
         "fileCount": len(manifest_entries),
         "archiveSha256": sha256_bytes(gz_bytes),
         "files": manifest_entries,

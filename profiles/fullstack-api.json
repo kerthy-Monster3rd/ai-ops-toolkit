@@ -1,11 +1,31 @@
 {
   "profile": "fullstack-api",
   "runtime": {
-    "required": ["node", "npm", "python3", "pip3", "chromium", "git"],
-    "minNodeMajor": 20,
+    "required": [
+      "node",
+      "npm",
+      "python3",
+      "pip3",
+      "chromium",
+      "git"
+    ],
+    "minNodeMajor": 22,
     "minPython": "3.11",
-    "pythonPackages": ["PIL", "numpy", "websockets", "requests"],
-    "optionalSandboxTools": ["rg", "uv", "ruff", "pyright", "pytest", "ffmpeg"]
+    "pythonPackages": [
+      "PIL",
+      "numpy",
+      "websockets",
+      "requests"
+    ],
+    "optionalSandboxTools": [
+      "rg",
+      "uv",
+      "ruff",
+      "pyright",
+      "pytest",
+      "ffmpeg"
+    ],
+    "recommendedNodeMajor": 22
   },
   "gates": {
     "L1_static": [
@@ -26,8 +46,18 @@
     "branches": 60
   },
   "viewports": [
-    { "name": "01-desktop", "width": 1280, "height": 800, "dpr": 2.0 },
-    { "name": "02-mobile", "width": 390, "height": 844, "dpr": 2.0 }
+    {
+      "name": "01-desktop",
+      "width": 1280,
+      "height": 800,
+      "dpr": 2.0
+    },
+    {
+      "name": "02-mobile",
+      "width": 390,
+      "height": 844,
+      "dpr": 2.0
+    }
   ],
   "assertions": {
     "maxConsoleErrors": 0,

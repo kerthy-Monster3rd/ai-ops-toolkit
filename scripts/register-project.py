@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Commercial Project Registry Manager for `_ai-ops/PROJECTS.json` (v6.4).
+"""Commercial Project Registry Manager for `_ai-ops/PROJECTS.json` (v7.0).
 
 Deterministically lists, registers/updates, and unregisters repositories in
 `_ai-ops/PROJECTS.json` with strict profile/URL validation and atomic writes.
@@ -42,7 +42,7 @@ PROFILE_DEFAULTS: dict[str, dict[str, str]] = {
         "visualAcceptance": "required (Desktop 1280x800 + Mobile 390x844, 0 console/page errors)",
     },
     "ts-node": {
-        "runtime": "node >= 20",
+        "runtime": "node >= 22.12.0",
         "sandboxInstall": "npm ci",
         "sandboxCheck": "npm run check",
         "sandboxTest": "npm test",
@@ -50,7 +50,7 @@ PROFILE_DEFAULTS: dict[str, dict[str, str]] = {
         "visualAcceptance": "n/a",
     },
     "fullstack-api": {
-        "runtime": "python >= 3.11 + node >= 20",
+        "runtime": "python >= 3.11 + node >= 22.12.0",
         "sandboxInstall": "pip install -e .[dev]",
         "sandboxCheck": "ruff check . && ruff format --check . && pyright",
         "sandboxTest": "pytest --cov=src --cov-fail-under=70",
@@ -58,7 +58,7 @@ PROFILE_DEFAULTS: dict[str, dict[str, str]] = {
         "visualAcceptance": "required (Desktop 1280x800 + Mobile 390x844, 0 console/page errors)",
     },
     "monorepo-ts": {
-        "runtime": "node >= 20 + pnpm",
+        "runtime": "node >= 22.12.0 + pnpm",
         "sandboxInstall": "pnpm install --frozen-lockfile",
         "sandboxCheck": "npm run check",
         "sandboxTest": "npm test",
@@ -172,7 +172,7 @@ def cmd_register(args: argparse.Namespace) -> int:
         "sandboxVisual": defaults["sandboxVisual"],
         "visualAcceptance": defaults["visualAcceptance"],
         "governanceDoc": f"{name}/GEMINI.md",
-        "notes": args.notes or f"Managed via _ai-ops v6.4 ({args.profile}).",
+        "notes": args.notes or f"Managed via _ai-ops v7.0 ({args.profile}).",
     }
 
     action = "created"
@@ -239,7 +239,7 @@ def cmd_unregister(projects_file: Path, name: str, ignore_missing: bool) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Manage repository registrations in _ai-ops/PROJECTS.json (v6.4)."
+        description="Manage repository registrations in _ai-ops/PROJECTS.json (v7.0)."
     )
     default_file = Path(__file__).resolve().parent.parent / "PROJECTS.json"
     sub = parser.add_subparsers(dest="cmd", required=True)

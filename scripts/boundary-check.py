@@ -28,7 +28,8 @@ SKIP_DIRS = {".git", "node_modules", ".venv", "__pycache__", "dist", "build", "t
 CODE_SUFFIXES = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".go", ".rs"}
 
 JS_IMPORT_RE = re.compile(
-    r"""(?:(?:import|export)\s+(?:[^"'`]*?\s+from\s+)?|import\s*\(\s*|require\s*\(\s*)["']([^"']+)["']"""
+    r"""(?:(?:import|export)\s+(?:[^"'`]*?\s+from\s+)?|import\s*\(\s*|require\s*\(\s*)["'`]([^"'`]+)["'`]""",
+    re.DOTALL,
 )
 C_BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
 C_LINE_COMMENT_RE = re.compile(r"//[^\n]*")
@@ -223,11 +224,11 @@ def extract_js_imports(
     text = path.read_text(encoding="utf-8", errors="ignore")
     cleaned = strip_c_comments_preserve_lines(text)
     found: list[tuple[int, str, str]] = []
-    for lineno, line in enumerate(cleaned.splitlines(), 1):
-        for m in JS_IMPORT_RE.finditer(line):
-            spec = m.group(1)
-            norm = resolve_js_import(rel_file, spec, base_url, aliases)
-            found.append((lineno, spec, norm))
+    for m in JS_IMPORT_RE.finditer(cleaned):
+        lineno = cleaned.count("\n", 0, m.start()) + 1
+        spec = m.group(1)
+        norm = resolve_js_import(rel_file, spec, base_url, aliases)
+        found.append((lineno, spec, norm))
     return found
 
 
@@ -509,9 +510,17 @@ def check_repo_boundaries(
                     )
 
     cycles = find_cycles(graph) if check_cycles else []
-    passed = len(violations) == 0 and len(cycles) == 0
+    has_code_files = any(
+        p.is_file()
+        and p.suffix.lower() in CODE_SUFFIXES
+        and not any(part in SKIP_DIRS for part in p.relative_to(repo).parts)
+        for p in repo.rglob("*")
+    )
+    empty_scan = scanned_files == 0 and has_code_files and bool(layers)
+    passed = len(violations) == 0 and len(cycles) == 0 and not empty_scan
     return {
-        "schemaVersion": 6,
+        "schemaVersion": 7,
+        "emptyScanError": empty_scan,
         "passed": passed,
         "layers": layers,
         "scannedFiles": scanned_files,

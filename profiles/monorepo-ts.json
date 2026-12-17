@@ -1,8 +1,13 @@
 {
   "profile": "monorepo-ts",
   "runtime": {
-    "required": ["node", "pnpm", "git"],
-    "minNodeMajor": 20
+    "required": [
+      "node",
+      "pnpm",
+      "git"
+    ],
+    "minNodeMajor": 22,
+    "recommendedNodeMajor": 22
   },
   "install": "pnpm install --frozen-lockfile",
   "gates": {
@@ -22,7 +27,21 @@
   },
   "redlines": {
     "forbidAny": true,
-    "forbidSuppressions": ["@ts-ignore", "@ts-expect-error", "@ts-nocheck", "biome-ignore", "eslint-disable"],
-    "forbidDangerousDom": ["innerHTML", "outerHTML", "insertAdjacentHTML", "dangerouslySetInnerHTML", "eval(", "new Function", "document.write"]
+    "forbidSuppressions": [
+      "@ts-ignore",
+      "@ts-expect-error",
+      "@ts-nocheck",
+      "biome-ignore",
+      "eslint-disable"
+    ],
+    "forbidDangerousDom": [
+      "innerHTML",
+      "outerHTML",
+      "insertAdjacentHTML",
+      "dangerouslySetInnerHTML",
+      "eval(",
+      "new Function",
+      "document.write"
+    ]
   }
 }

@@ -88,10 +88,11 @@ def wait_for_ready(url: str, timeout_sec: float) -> bool:
     while time.time() < deadline:
         try:
             status, _, _, _ = fetch_http(url, method="GET", timeout_sec=1.5)
-            if 200 <= status < 500:
+            if 200 <= status < 400:
                 return True
         except (OSError, urllib.error.URLError):
-            time.sleep(0.15)
+            pass
+        time.sleep(0.15)
     return False
 
 
@@ -176,19 +177,28 @@ def main() -> int:
             env = os.environ.copy()
             env.pop("BASH_ENV", None)
             env["PORT"] = str(port)
-            proc = subprocess.Popen(
-                shlex.split(rendered_cmd),
-                cwd=str(args.cwd.resolve()),
-                env=env,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-            )
+            import tempfile as _tf
+
+            log_dir = Path(_tf.mkdtemp(prefix="api-smoke-logs-"))
+            out_path = log_dir / "stdout.log"
+            err_path = log_dir / "stderr.log"
+            with (
+                out_path.open("w", encoding="utf-8") as fout,
+                err_path.open("w", encoding="utf-8") as ferr,
+            ):
+                proc = subprocess.Popen(
+                    shlex.split(rendered_cmd),
+                    cwd=str(args.cwd.resolve()),
+                    env=env,
+                    stdout=fout,
+                    stderr=ferr,
+                    text=True,
+                )
             base_url = f"http://127.0.0.1:{port}"
             if not wait_for_ready(f"{base_url}{ready_path}", timeout_sec):
-                stderr_tail = ""
-                if proc.poll() is not None and proc.stderr is not None:
-                    stderr_tail = proc.stderr.read()[-600:]
+                stderr_tail = err_path.read_text(encoding="utf-8", errors="ignore")[
+                    -600:
+                ]
                 report = {
                     "schemaVersion": 6,
                     "passed": False,

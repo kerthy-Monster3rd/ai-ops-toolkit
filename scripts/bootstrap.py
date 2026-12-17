@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BASH_ENV-immune Cloud Sandbox Bootstrap Entrypoint (v5.1).
+"""BASH_ENV-immune Cloud Sandbox Bootstrap Entrypoint (v7.0).
 
 Launches `bootstrap-sandbox.sh` with `BASH_ENV` stripped from the child
 environment so sandbox `.bashrc` hooks cannot stall startup or drift cwd,

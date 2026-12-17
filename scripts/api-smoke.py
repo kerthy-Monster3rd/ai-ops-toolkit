@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Universal L3 Backend / API Runtime & Contract Smoke Runner (v6).
+"""Universal L3 Backend / API Runtime & Contract Smoke Runner (v7.0).
 
 Zero external repo dependencies (Python stdlib only).
 Starts an optional server process, polls readiness endpoint, verifies HTTP status,
@@ -126,7 +126,7 @@ def validate_schema(body: Any, expect_schema: dict[str, Any]) -> list[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Universal L3 backend/API startup & contract smoke runner (v6)."
+        description="Universal L3 backend/API startup & contract smoke runner (v7.0)."
     )
     parser.add_argument(
         "--config", type=Path, default=None, help="Path to api-smoke.json."
@@ -200,7 +200,7 @@ def main() -> int:
                     -600:
                 ]
                 report = {
-                    "schemaVersion": 6,
+                    "schemaVersion": 7,
                     "passed": False,
                     "error": f"Server not ready at {base_url}{ready_path} within {timeout_sec}s",
                     "stderrTail": stderr_tail,
@@ -257,7 +257,7 @@ def main() -> int:
 
         passed = all(r["passed"] for r in results)
         report = {
-            "schemaVersion": 6,
+            "schemaVersion": 7,
             "passed": passed,
             "baseUrl": base_url,
             "checks": results,

@@ -1,10 +1,11 @@
 {
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "workspaceRoot": "/path/to/your/repos",
   "executionPolicy": "cloud-sandbox-first",
   "docs": {
     "toolbox": "_ai-ops/TOOLBOX.md",
     "checklist": "_ai-ops/CHECKLIST.md",
+    "agentOrchestration": "_ai-ops/AGENT_ORCHESTRATION.md",
     "greenfield": "_ai-ops/GREENFIELD.md",
     "securityAndSync": "_ai-ops/SECURITY_AND_SYNC.md"
   },
@@ -23,7 +24,8 @@
     "l4Audit": "_ai-ops/scripts/secret-and-diff-audit.py",
     "syncManifest": "_ai-ops/scripts/sync-manifest.py",
     "registerProject": "_ai-ops/scripts/register-project.py",
-    "selfTest": "_ai-ops/scripts/self-test.py"
+    "selfTest": "_ai-ops/scripts/self-test.py",
+    "termuxTunnel": "_ai-ops/scripts/termux-tunnel.sh"
   },
   "projects": [
     {
@@ -32,7 +34,7 @@
       "visibility": "public",
       "defaultBranch": "main",
       "profile": "fullstack-api",
-      "runtime": "python >= 3.11 + node >= 20",
+      "runtime": "python >= 3.11 + node >= 22.12.0",
       "sandboxInstall": "pip install -e .[dev]",
       "sandboxCheck": "ruff check . && ruff format --check . && pyright",
       "sandboxTest": "pytest --cov=src --cov-fail-under=70",

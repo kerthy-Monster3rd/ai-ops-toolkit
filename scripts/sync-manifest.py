@@ -25,7 +25,7 @@ import tarfile
 from pathlib import Path
 from typing import Any
 
-FORBIDDEN_RESIDUAL_DIRS = {"node_modules", ".venv", "__pycache__", "scratch"}
+FORBIDDEN_RESIDUAL_DIRS = {"node_modules", ".venv", "__pycache__", "scratch", "target"}
 SAFE_CLEAN_TEMP_NAMES = {"__pycache__"}
 SAFE_CLEAN_TEMP_SUFFIXES = {".b64", ".pyc", ".pyo"}
 
@@ -145,7 +145,7 @@ def _build_manifest(
 
     git_add_cmd = "git add -- " + " ".join(shlex.quote(p) for p in clean_paths)
     manifest: dict[str, Any] = {
-        "schemaVersion": 6,
+        "schemaVersion": 7,
         "count": len(entries),
         "upsertCount": upsert_count,
         "deleteCount": delete_count,
@@ -191,7 +191,7 @@ def verify_manifest_dict(repo: Path, manifest: dict[str, Any]) -> dict[str, Any]
                 }
             )
     return {
-        "schemaVersion": 6,
+        "schemaVersion": 7,
         "passed": len(mismatches) == 0,
         "checked": len(manifest.get("files", [])),
         "mismatches": mismatches,
@@ -325,7 +325,7 @@ def cmd_bundle(
     )
 
     summary = {
-        "schemaVersion": 6,
+        "schemaVersion": 7,
         "passed": True,
         "bundleDir": str(out_dir.resolve()),
         "baseRef": base_ref,
@@ -397,7 +397,7 @@ def cmd_apply(
             print(
                 json.dumps(
                     {
-                        "schemaVersion": 6,
+                        "schemaVersion": 7,
                         "passed": False,
                         "stage": "base_commit_mismatch",
                         "expectedBaseCommit": expected_base,
@@ -417,7 +417,7 @@ def cmd_apply(
         print(
             json.dumps(
                 {
-                    "schemaVersion": 6,
+                    "schemaVersion": 7,
                     "passed": False,
                     "stage": "patch_sha256_mismatch",
                     "error": f"patch sha256 mismatch ({actual_patch_sha[:12]} != {expected_patch_sha[:12]})",
@@ -444,7 +444,7 @@ def cmd_apply(
             print(
                 json.dumps(
                     {
-                        "schemaVersion": 6,
+                        "schemaVersion": 7,
                         "passed": False,
                         "stage": "git_apply_check",
                         "stderr": check_proc.stderr.strip(),
@@ -459,7 +459,7 @@ def cmd_apply(
             print(
                 json.dumps(
                     {
-                        "schemaVersion": 6,
+                        "schemaVersion": 7,
                         "passed": True,
                         "stage": "dry_run_ok",
                         "fileCount": manifest.get("count", 0),
@@ -478,7 +478,7 @@ def cmd_apply(
             print(
                 json.dumps(
                     {
-                        "schemaVersion": 6,
+                        "schemaVersion": 7,
                         "passed": False,
                         "stage": "git_apply",
                         "stderr": apply_proc.stderr.strip(),
@@ -540,7 +540,7 @@ def cmd_archive_repo(repo: Path, ref: str, out_path: Path | None) -> int:
 
     gz_bytes = arch_proc.stdout
     bundle = {
-        "schemaVersion": 6,
+        "schemaVersion": 7,
         "repo": resolved_repo.name,
         "branch": branch,
         "commit": commit_sha,
@@ -555,7 +555,7 @@ def cmd_archive_repo(repo: Path, ref: str, out_path: Path | None) -> int:
         print(
             json.dumps(
                 {
-                    "schemaVersion": 6,
+                    "schemaVersion": 7,
                     "passed": True,
                     "repo": bundle["repo"],
                     "branch": branch,
@@ -626,7 +626,7 @@ def cmd_hydrate_repo(archive_path: Path, dest_dir: Path) -> int:
     print(
         json.dumps(
             {
-                "schemaVersion": 6,
+                "schemaVersion": 7,
                 "passed": True,
                 "dest": str(dest_resolved),
                 "branch": branch,
@@ -682,7 +682,7 @@ def cmd_hygiene(root: Path, clean_temp: bool, max_depth: int) -> int:
                     findings.append({"path": rel_f, "kind": "temp_residual"})
 
     result = {
-        "schemaVersion": 6,
+        "schemaVersion": 7,
         "passed": len(findings) == 0,
         "root": str(resolved),
         "cleanedCount": len(cleaned),
@@ -695,7 +695,7 @@ def cmd_hygiene(root: Path, clean_temp: bool, max_depth: int) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Generate/verify SHA-256 sync manifests, patch bundles, private repo archives, and gateway hygiene (v6)."
+        description="Generate/verify SHA-256 sync manifests, patch bundles, private repo archives, and gateway hygiene (v7.0)."
     )
     sub = parser.add_subparsers(dest="cmd", required=True)
 

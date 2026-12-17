@@ -209,7 +209,7 @@ def suite_visual_baseline_e2e() -> str:
         )
         assert (
             "workflow_dispatch" in vis_wf
-            and "upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02" in vis_wf
+            and "upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9" in vis_wf
         )
         assert "--headless=new" in vis_wf and "--screenshot=" in vis_wf
 
@@ -1069,7 +1069,7 @@ def suite_v7_hardening_guards() -> str:
                 "apply",
                 "--repo",
                 str(s_repo),
-                "--bundle",
+                "--bundle-dir",
                 str(bad_bundle),
                 "--dry-run",
             ],
@@ -1078,6 +1078,149 @@ def suite_v7_hardening_guards() -> str:
         assert json.loads(p_sm.stdout)["passed"] is False
 
     return "v7.0 multi-line boundary, non-waivable security sink, empty-scan & sync-manifest guards verified"
+
+
+def suite_v71_cgao_and_visual_guards() -> str:
+    """Verify v7.1 CGAO pack-ops coverage, Go/Rust redlines, target/ hygiene, and visual-smoke Chromium resolution."""
+    import importlib.util
+
+    with tempfile.TemporaryDirectory(prefix="ai-ops-v71-") as td:
+        tmp_root = Path(td)
+        ops_root = SCRIPTS_DIR.parent
+
+        # 1. pack-ops includes AGENT_ORCHESTRATION.md
+        bundle_out = tmp_root / "ops-bundle-v71.json"
+        unpack_out = tmp_root / "ops-unpacked-v71"
+        _run(
+            [
+                sys.executable,
+                str(SCRIPTS_DIR / "pack-ops.py"),
+                "pack",
+                "--ops-dir",
+                str(ops_root),
+                "--out",
+                str(bundle_out),
+            ],
+            cwd=tmp_root,
+        )
+        _run(
+            [
+                sys.executable,
+                str(SCRIPTS_DIR / "pack-ops.py"),
+                "unpack",
+                "--bundle",
+                str(bundle_out),
+                "--dest",
+                str(unpack_out),
+            ],
+            cwd=tmp_root,
+        )
+        assert (unpack_out / "AGENT_ORCHESTRATION.md").is_file(), (
+            "AGENT_ORCHESTRATION.md missing from pack-ops bundle"
+        )
+
+        # 2. secret-and-diff-audit blocks Go/Rust lockfiles and lint suppressions
+        repo = tmp_root / "v71-guard-repo"
+        repo.mkdir()
+        _run(["git", "init", "-q"], cwd=repo)
+        _run(["git", "config", "user.email", "test@example.com"], cwd=repo)
+        _run(["git", "config", "user.name", "Test"], cwd=repo)
+        (repo / "go.sum").write_text("example.com/a v1.0.0 h1:abc=\n", encoding="utf-8")
+        (repo / "Cargo.lock").write_text("version = 3\n", encoding="utf-8")
+        (repo / "main.go").write_text("package main\nfunc f() {}\n", encoding="utf-8")
+        (repo / "lib.rs").write_text("pub fn f() {}\n", encoding="utf-8")
+        _run(["git", "add", "."], cwd=repo)
+        _run(["git", "commit", "-q", "-m", "init"], cwd=repo)
+
+        go_sup = "/" + "/nolint:errcheck"
+        rs_sup = "#" + "[allow(dead_code)]"
+        (repo / "go.sum").write_text("example.com/a v1.0.1 h1:def=\n", encoding="utf-8")
+        (repo / "Cargo.lock").write_text("version = 4\n", encoding="utf-8")
+        (repo / "main.go").write_text(
+            f"package main\nfunc f() {{}} {go_sup}\n", encoding="utf-8"
+        )
+        (repo / "lib.rs").write_text(f"{rs_sup}\npub fn f() {{}}\n", encoding="utf-8")
+        audit_proc = _run(
+            [
+                sys.executable,
+                str(SCRIPTS_DIR / "secret-and-diff-audit.py"),
+                "--repo",
+                str(repo),
+            ],
+            cwd=tmp_root,
+            expect_ok=False,
+        )
+        audit_data = json.loads(audit_proc.stdout)
+        err_rules = {item.get("rule") for item in audit_data.get("errors", [])}
+        err_files = {item.get("file") for item in audit_data.get("errors", [])}
+        assert "protected_file_edit" in err_rules, (
+            f"Missing protected_file_edit: {err_rules}"
+        )
+        assert "go.sum" in err_files and "Cargo.lock" in err_files, (
+            f"Missing lockfiles: {err_files}"
+        )
+        assert "redline:go_suppression" in err_rules, (
+            f"Missing go_suppression: {err_rules}"
+        )
+        assert "redline:rust_suppression" in err_rules, (
+            f"Missing rust_suppression: {err_rules}"
+        )
+
+        # 3. sync-manifest hygiene flags target/
+        (repo / "target").mkdir()
+        hyg_proc = _run(
+            [
+                sys.executable,
+                str(SCRIPTS_DIR / "sync-manifest.py"),
+                "hygiene",
+                "--root",
+                str(repo),
+            ],
+            cwd=tmp_root,
+            expect_ok=False,
+        )
+        hyg_data = json.loads(hyg_proc.stdout)
+        assert any(f.get("path") == "target" for f in hyg_data.get("findings", [])), (
+            f"target/ not flagged: {hyg_data}"
+        )
+
+        # 4. visual-smoke find_chromium prefers google-chrome over chromium and surfaces stderr on early exit
+        spec = importlib.util.spec_from_file_location(
+            "visual_smoke_mod", SCRIPTS_DIR / "visual-smoke.py"
+        )
+        assert spec is not None and spec.loader is not None
+        vs_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(vs_mod)
+        orig_which = vs_mod.shutil.which
+        orig_env = os.environ.pop("CHROMIUM_BIN", None)
+        try:
+            vs_mod.shutil.which = lambda name: (
+                f"/mock/bin/{name}" if name in ("google-chrome", "chromium") else None
+            )
+            chosen = vs_mod.find_chromium()
+            assert chosen == "/mock/bin/google-chrome", (
+                f"Expected google-chrome first, got {chosen}"
+            )
+        finally:
+            vs_mod.shutil.which = orig_which
+            if orig_env is not None:
+                os.environ["CHROMIUM_BIN"] = orig_env
+
+        stderr_log = tmp_root / "fake-chrome.stderr"
+        stderr_log.write_text("FATAL:mock_sandbox_boom\n", encoding="utf-8")
+        dead_proc = subprocess.Popen([sys.executable, "-c", "import sys; sys.exit(42)"])
+        dead_proc.wait()
+        try:
+            vs_mod.wait_for_cdp_ws(
+                9222, timeout_sec=1.0, proc=dead_proc, stderr_path=stderr_log
+            )
+            raise AssertionError(
+                "Expected wait_for_cdp_ws to raise RuntimeError on exited proc"
+            )
+        except RuntimeError as exc:
+            assert "mock_sandbox_boom" in str(exc), f"stderr not surfaced: {exc}"
+
+    return "v7.1 CGAO pack-ops + Go/Rust redlines + target/ hygiene + Chromium CI resolution OK"
 
 
 def main() -> int:
@@ -1105,6 +1248,7 @@ def main() -> int:
         ("dotfile_sync_and_redaction_guard", suite_dotfile_sync_and_redaction_guard),
         ("termux_tunnel_e2e", suite_termux_tunnel_e2e),
         ("v7_hardening_guards", suite_v7_hardening_guards),
+        ("v71_cgao_and_visual_guards", suite_v71_cgao_and_visual_guards),
     ]
     if not args.quick:
         plan.extend(

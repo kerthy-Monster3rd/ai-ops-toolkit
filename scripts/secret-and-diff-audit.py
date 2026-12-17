@@ -105,6 +105,8 @@ REDLINE_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
         re.compile(r"\b(biome-ignore|eslint-disable|oxlint-disable)\b"),
     ),
     ("py_suppression", re.compile(r"#\s*(type:\s*ignore|noqa)\b")),
+    ("go_suppression", re.compile(r"//\s*nolint\b")),
+    ("rust_suppression", re.compile(r"#\[allow\(")),
     ("ts_explicit_any", re.compile(r"(:\s*any\b|\bas\s+any\b|<any>)")),
     (
         "skipped_test",
@@ -139,7 +141,9 @@ NPM_WILDCARD_DEP_RE = re.compile(r'"[^"]+"\s*:\s*"(\*|latest)"')
 PY_WILDCARD_DEP_RE = re.compile(r"^[A-Za-z0-9_.-]+\s*==\s*\*")
 
 PROTECTED_PATH_PATTERNS = [
-    re.compile(r"(^|/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|uv\.lock)$"),
+    re.compile(
+        r"(^|/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|uv\.lock|go\.sum|Cargo\.lock)$"
+    ),
     re.compile(r"(^|/)\.github/(workflows|actions)/"),
     re.compile(r"(^|/)\.agents/skills/"),
     re.compile(r"(^|/)(GEMINI|AGENTS|CONTRACTS)\.md$"),

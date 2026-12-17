@@ -37,6 +37,6 @@ Every new project MUST establish these five pillars in Cloud Sandbox before impl
 
 ## 4. Turn-1 Handoff Output for a New Project
 When initializing a new repository, deliver in Turn 1:
-1. `[Sandbox Ready]` status line from `_ai-ops/scripts/bootstrap-sandbox.sh`.
+1. `[Sandbox Ready v7.0]` status line from `_ai-ops/scripts/bootstrap-sandbox.sh`.
 2. Verified initial tree with all L1–L2 (and L3 if UI) checks passing 100%.
 3. Entry added to `_ai-ops/PROJECTS.json` once the remote GitHub repository is created.

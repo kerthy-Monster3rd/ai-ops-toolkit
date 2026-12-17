@@ -1,4 +1,4 @@
-# Cloud Sandbox Pre-Work Checklist (Cross-Account Standard v6.4)
+# Cloud Sandbox Pre-Work Checklist (Cross-Account Standard v7.0)
 
 > Read alongside `_ai-ops/TOOLBOX.md`, `_ai-ops/PROJECTS.json`, and (for new repos) `_ai-ops/GREENFIELD.md` BEFORE editing code, installing dependencies, building, or running tests.
 
@@ -16,9 +16,9 @@ Skip steps 2–5 for read-only PR/status queries:
   - **Private repo**: Termux `sync-manifest.py archive-repo` -> Sandbox `sync-manifest.py hydrate-repo` (creates clean git baseline for L4 diff).
 - [ ] **3. One-Shot Bootstrap & Runtime Parity**:
   `python3 _ai-ops/scripts/bootstrap.py --repo <dir> --profile <profile> --ensure-tools [--strict-tools] --install "<cmd>" --check "<cmd>"`
-  (Strips `BASH_ENV`; auto-aligns user-space Node 20 LTS, `pnpm`, `bun`, Python tools; probes Go/Rust toolchains; `--strict-tools` fails fast if required tools are degraded.)
+  (Strips `BASH_ENV`; auto-aligns user-space Node 22 LTS, `pnpm`, `bun`, Python tools; probes Go/Rust toolchains; `--strict-tools` fails fast if required tools are degraded.)
 - [ ] **4. Report Ready Before Coding**:
-  `[Sandbox Ready v6.4] repo=<name> | branch=<branch> | profile=<profile> | runtime=<node/py/go/rs> | visual=<chromium/cdp|n/a> | degraded=<N> | baseline=<PASS/WARN>`
+  `[Sandbox Ready v7.0] repo=<name> | branch=<branch> | profile=<profile> | runtime=<node/py/go/rs> | visual=<chromium/cdp|n/a> | degraded=<N> | baseline=<PASS/WARN>`
 
 ## Path B — Brand-New Project (Greenfield 0 -> 1)
 - [ ] **1. Probe & Bootstrap Cloud Sandbox**: Run `python3 _ai-ops/scripts/bootstrap.py --profile <profile> --ensure-tools`.
@@ -34,3 +34,7 @@ Skip steps 2–5 for read-only PR/status queries:
    - **10–50+ files or delete/rename sets**: `sync-manifest.py bundle --repo <dir> --from-git --out-dir /tmp/sync-bundle` -> Termux `sync-manifest.py apply --repo <dir> --bundle-dir ...` (enforces `HEAD == baseCommit` conflict lock, runs `git apply --check`, applies patch incl. deletes/renames, verifies 100% SHA-256, and auto-rolls back via `git apply -R` on mismatch).
 3. On Termux: run `python3 _ai-ops/scripts/sync-manifest.py hygiene --root . --clean-temp` (0 findings), stage ONLY whitelisted paths (`git add -- <paths>`), commit on a feature branch, run `git push` and `gh pr create` in separate short (`<= 10s`) calls, and merge ONLY with explicit user approval.
 4. Post a concise `handoff` to collab board when pausing or opening a PR.
+
+## Post-Compaction Recovery (Mandatory)
+- After any context compaction, NEVER reuse prior assistant `[PASS]` claims or counts.
+- Re-verify live state via `git status --short`, `git log -1 --oneline`, and re-reading the latest `gate-report.json` before syncing or merging.

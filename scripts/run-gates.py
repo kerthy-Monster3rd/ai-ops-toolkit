@@ -1,22 +1,25 @@
 #!/usr/bin/env python3
-"""Config-Driven Unified L1-L4 Commercial Verification Gate Orchestrator (v6.4).
+"""Config-Driven Unified L1-L4 Commercial Verification Gate Orchestrator (v7.0).
 
 Reads `_ai-ops/profiles/<profile>.json` and optional repo `.ai-ops.json` overrides.
 Runs L1 (static/lint/typecheck/boundary), L2 (tests/coverage/build),
-L3 (auto-detected API smoke + visual smoke with one-flag --update-baseline fallback),
-and L4 (secret/sink/redline/supply-chain audit), emitting `gate-report.json`
-and a standardized Markdown PR evidence table.
+L3 (auto-detected API smoke + visual smoke — fails rather than silently skipping when
+web-ui/fullstack-api dist is missing), and L4 (secret/sink/redline/supply-chain audit,
+strict by default), emitting `gate-report.json` with `baseCommit` fingerprint and a
+standardized Markdown PR evidence table.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import os
 import platform
 import shlex
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -51,31 +54,48 @@ def load_json_if_exists(path: Path) -> dict[str, Any]:
     return dict(json.loads(path.read_text(encoding="utf-8")))
 
 
-def run_step(name: str, cmd: list[str], cwd: Path) -> dict[str, Any]:
+def _git_head(repo: Path) -> str:
+    proc = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return proc.stdout.strip() if proc.returncode == 0 else ""
+
+
+def run_step(name: str, cmd: list[str] | str, cwd: Path) -> dict[str, Any]:
     env = os.environ.copy()
     env.pop("BASH_ENV", None)
     local_bins = f"{Path.home()}/.local/node/bin:{Path.home()}/.local/go/bin:{Path.home()}/.local/bin:{Path.home()}/.cargo/bin:/usr/local/go/bin"
     env["PATH"] = f"{local_bins}:{env.get('PATH', '')}"
     t0 = time.monotonic()
+    use_shell = isinstance(cmd, str)
+    cmd_display = cmd if isinstance(cmd, str) else " ".join(cmd)
     try:
         proc = subprocess.run(
-            cmd, cwd=str(cwd), env=env, capture_output=True, text=True, check=False
+            ["bash", "-c", cmd] if use_shell else cmd,
+            cwd=str(cwd),
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
         )
     except FileNotFoundError:
         elapsed = round(time.monotonic() - t0, 2)
         return {
             "step": name,
-            "cmd": " ".join(cmd),
+            "cmd": cmd_display,
             "passed": False,
             "exitCode": 127,
             "durationSec": elapsed,
-            "outputTail": f"command not found: {cmd[0]}",
+            "outputTail": f"command not found: {cmd_display.split()[0]}",
         }
     elapsed = round(time.monotonic() - t0, 2)
     tail = (proc.stdout + "\n" + proc.stderr).strip()[-1200:]
     return {
         "step": name,
-        "cmd": " ".join(cmd),
+        "cmd": cmd_display,
         "passed": proc.returncode == 0,
         "exitCode": proc.returncode,
         "durationSec": elapsed,
@@ -83,12 +103,16 @@ def run_step(name: str, cmd: list[str], cwd: Path) -> dict[str, Any]:
     }
 
 
+def _needs_shell(cmd_str: str) -> bool:
+    return any(tok in cmd_str for tok in ("&&", "||", "|", ";", ">", "<", "$("))
+
+
 def render_markdown_table(report: dict[str, Any]) -> str:
     env_info = report.get("environment", {})
     lines = [
         f"### L1–L4 Verification Report (`{report['repo']}` | profile: `{report['profile']}`)",
         "",
-        f"> Runtime: Python `{env_info.get('python', 'unknown')}` | OS: `{env_info.get('platform', 'unknown')}` | Schema: `v{report.get('schemaVersion', 6)}`",
+        f"> Runtime: Python `{env_info.get('python', 'unknown')}` | OS: `{env_info.get('platform', 'unknown')}` | Base: `{report.get('baseCommit', 'n/a')[:12]}` | Schema: `v{report.get('schemaVersion', 7)}`",
         "",
         "| Layer | Step | Status | Duration |",
         "| :--- | :--- | :--- | :--- |",
@@ -107,7 +131,7 @@ def render_markdown_table(report: dict[str, Any]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Config-driven unified L1-L4 verification gate runner (v6.1)."
+        description="Config-driven unified L1-L4 verification gate runner (v7.0)."
     )
     parser.add_argument(
         "--repo", type=Path, required=True, help="Target repository directory."
@@ -161,6 +185,11 @@ def main() -> int:
         help="Allow dependency manifest changes in L4.",
     )
     parser.add_argument(
+        "--allow-governance",
+        action="store_true",
+        help="Allow protected CI/governance/lockfile changes in L4.",
+    )
+    parser.add_argument(
         "--strict-l4",
         action="store_true",
         help="Fail L4 on warnings as well as errors.",
@@ -168,7 +197,12 @@ def main() -> int:
     parser.add_argument(
         "--supply-chain-audit",
         action="store_true",
-        help="Forward --supply-chain-audit to L4 secret-and-diff-audit.py.",
+        help="Explicitly enable L4 supply-chain audit (enabled by default unless --skip-supply-chain).",
+    )
+    parser.add_argument(
+        "--skip-supply-chain",
+        action="store_true",
+        help="Opt out of default L4 npm audit / pip-audit execution.",
     )
     parser.add_argument(
         "--json-out", type=Path, default=None, help="Write unified gate-report.json."
@@ -192,17 +226,25 @@ def main() -> int:
     stages: list[dict[str, Any]] = []
     t_start = time.monotonic()
 
-    def record(layer: str, name: str, cmd: list[str], cwd: Path = repo) -> None:
+    def record(layer: str, name: str, cmd: list[str] | str, cwd: Path = repo) -> None:
         res = run_step(name, cmd, cwd)
         res["layer"] = layer
         stages.append(res)
 
+    def record_cmd_str(layer: str, cmd_str: str) -> None:
+        cmd: list[str] | str = (
+            cmd_str if _needs_shell(cmd_str) else shlex.split(cmd_str)
+        )
+        record(layer, cmd_str, cmd)
+
     custom_gates = repo_cfg.get("gates")
     if isinstance(custom_gates, dict):
         for cmd_str in custom_gates.get("L1_static", []):
-            record("L1", cmd_str, shlex.split(str(cmd_str)))
+            record_cmd_str("L1", str(cmd_str))
         for cmd_str in custom_gates.get("L2_test_and_build", []):
-            record("L2", cmd_str, shlex.split(str(cmd_str)))
+            record_cmd_str("L2", str(cmd_str))
+        for cmd_str in custom_gates.get("L3_runtime", []):
+            record_cmd_str("L3", str(cmd_str))
     else:
         if profile in ("python", "fullstack-api"):
             record("L1", "ruff check", ["ruff", "check", "."])
@@ -242,9 +284,9 @@ def main() -> int:
             prof_gates = profile_cfg.get("gates", {})
             if isinstance(prof_gates, dict):
                 for cmd_str in prof_gates.get("L1_static", []):
-                    record("L1", cmd_str, shlex.split(str(cmd_str)))
+                    record_cmd_str("L1", str(cmd_str))
                 for cmd_str in prof_gates.get("L2_test_and_build", []):
-                    record("L2", cmd_str, shlex.split(str(cmd_str)))
+                    record_cmd_str("L2", str(cmd_str))
 
     if isinstance(repo_cfg.get("layers"), list) and repo_cfg["layers"]:
         record(
@@ -278,20 +320,42 @@ def main() -> int:
         )
 
     dist_dir = args.dist
-    if dist_dir is None and args.url is None and not args.no_auto_l3:
+    has_custom_l3 = isinstance(custom_gates, dict) and bool(
+        custom_gates.get("L3_runtime")
+    )
+    if (
+        dist_dir is None
+        and args.url is None
+        and not args.no_auto_l3
+        and not has_custom_l3
+    ):
         cand_vis_cfg = repo / str(
             repo_cfg.get("visualSmokeConfig", "visual-smoke.json")
         )
         cand_dist = repo / str(repo_cfg.get("dist", "dist"))
-        if cand_vis_cfg.is_file() and cand_dist.is_dir():
-            dist_dir = cand_dist
+        if cand_vis_cfg.is_file() or profile in ("web-ui", "fullstack-api"):
+            if cand_dist.is_dir():
+                dist_dir = cand_dist
+            elif cand_vis_cfg.is_file():
+                stages.append(
+                    {
+                        "layer": "L3",
+                        "step": "visual-smoke",
+                        "cmd": f"missing dist dir: {cand_dist}",
+                        "passed": False,
+                        "exitCode": 1,
+                        "durationSec": 0.0,
+                        "outputTail": f"visual-smoke.json is present but dist directory not found: {cand_dist}",
+                    }
+                )
 
     if dist_dir or args.url:
+        vis_out = Path(tempfile.gettempdir()) / "gate-visual-smoke"
         visual_cmd = [
             sys.executable,
             str(scripts_dir / "visual-smoke.py"),
             "--out",
-            "/tmp/gate-visual-smoke",
+            str(vis_out),
         ]
         if dist_dir:
             visual_cmd.extend(["--dist", str(dist_dir.resolve())])
@@ -337,17 +401,21 @@ def main() -> int:
     ]
     if args.allow_deps:
         l4_cmd.append("--allow-deps")
+    if args.allow_governance:
+        l4_cmd.append("--allow-governance")
     if args.strict_l4:
         l4_cmd.append("--strict-warnings")
-    if args.supply_chain_audit:
+    if not args.skip_supply_chain or args.supply_chain_audit:
         l4_cmd.append("--supply-chain-audit")
     record("L4", "secret-and-diff-audit", l4_cmd)
 
     passed = all(s["passed"] for s in stages)
     report: dict[str, Any] = {
-        "schemaVersion": 6,
+        "schemaVersion": 7,
         "repo": repo.name,
         "profile": profile,
+        "baseCommit": _git_head(repo),
+        "generatedAt": dt.datetime.now(dt.UTC).isoformat(),
         "passed": passed,
         "totalDurationSec": round(time.monotonic() - t_start, 2),
         "environment": {

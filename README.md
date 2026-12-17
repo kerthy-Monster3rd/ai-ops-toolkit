@@ -1,4 +1,4 @@
-# ai-ops-toolkit (v6.4)
+# ai-ops-toolkit (v7.0)
 
 Config-driven, dual-plane (lightweight local gateway + Cloud Sandbox) software engineering governance, greenfield scaffolding, and L1–L4 verification toolchain supporting 7 profiles: `python`, `web-ui`, `ts-node`, `fullstack-api`, `monorepo-ts`, `go`, and `rust`.
 
@@ -9,7 +9,7 @@ git clone --depth=1 https://github.com/kerthy-Monster3rd/ai-ops-toolkit.git _ai-
 python3 _ai-ops/scripts/bootstrap.py --profile auto --ensure-tools
 ```
 
-> Heavy runtimes (Node 20 LTS, `pnpm`, Go 1.22.12, `ruff`, `pyright`, `pytest`, `pip-audit`) are provisioned on demand in user space by `bootstrap.py` — no binaries or virtualenvs are committed to this repository.
+> Heavy runtimes (Node 22 LTS, `pnpm`, Go 1.22.12, `ruff`, `pyright`, `pytest`, `pip-audit`) are provisioned on demand in user space by `bootstrap.py` — no binaries or virtualenvs are committed to this repository.
 
 ## Quick Commands
 

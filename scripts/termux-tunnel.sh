@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Termux Resilient Cloudflare Tunnel Supervisor for Gembridge (v6.4).
+# Termux Resilient Cloudflare Tunnel Supervisor for Gembridge (v7.0).
 # Replaces fragile serveo SSH tunnels with HTTP/2 cloudflared + exponential backoff.
 #
 # Modes:
@@ -167,14 +167,14 @@ cmd_start() {
   local -a cf_args=(tunnel --no-autoupdate --protocol "$PROTOCOL")
   if [[ -n "$TOKEN" ]]; then
     mode="named"
-    cf_args+=(run --token "$TOKEN")
+    cf_args+=(run)
   else
     cf_args+=(--url "http://${HOST}:${PORT}")
   fi
 
   if (( DRY_RUN == 1 )); then
     if [[ "$mode" == "named" ]]; then
-      printf '{"dryRun":true,"mode":"named","protocol":"%s","cmd":"%s tunnel --no-autoupdate --protocol %s run --token <REDACTED>"}\n' \
+      printf '{"dryRun":true,"mode":"named","protocol":"%s","tokenTransport":"env:TUNNEL_TOKEN","cmd":"TUNNEL_TOKEN=<REDACTED> %s tunnel --no-autoupdate --protocol %s run"}\n' \
         "$PROTOCOL" "$CLOUDFLARED_BIN" "$PROTOCOL"
     else
       printf '{"dryRun":true,"mode":"quick","protocol":"%s","target":"http://%s:%s","cmd":"%s tunnel --no-autoupdate --protocol %s --url http://%s:%s"}\n' \
@@ -197,10 +197,20 @@ cmd_start() {
   }
   trap cleanup EXIT INT TERM
 
+  if command -v termux-notification >/dev/null 2>&1; then
+    termux-notification --id termux-tunnel --ongoing --title "Termux Tunnel (${mode})" --content "protocol=${PROTOCOL} target=${HOST}:${PORT}" >/dev/null 2>&1 || true
+  fi
   local backoff=2
   while true; do
+    if [[ -f "$LOG_FILE" ]] && [[ "$(wc -c < "$LOG_FILE" 2>/dev/null || echo 0)" -gt 5242880 ]]; then
+      mv -f "$LOG_FILE" "${LOG_FILE}.1" 2>/dev/null || true
+    fi
     echo "[termux-tunnel] starting mode=${mode} protocol=${PROTOCOL} target=http://${HOST}:${PORT}" | tee -a "$LOG_FILE"
-    "$CLOUDFLARED_BIN" "${cf_args[@]}" 2>&1 | tee -a "$LOG_FILE" &
+    if [[ "$mode" == "named" ]]; then
+      TUNNEL_TOKEN="$TOKEN" "$CLOUDFLARED_BIN" "${cf_args[@]}" 2>&1 | tee -a "$LOG_FILE" &
+    else
+      "$CLOUDFLARED_BIN" "${cf_args[@]}" 2>&1 | tee -a "$LOG_FILE" &
+    fi
     CHILD_PID=$!
     set +e
     wait "${CHILD_PID}"

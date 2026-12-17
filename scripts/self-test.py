@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Meta-CI Self-Test & Regression Harness for `_ai-ops` Toolchain (v6.4).
+"""Meta-CI Self-Test & Regression Harness for `_ai-ops` Toolchain (v7.0).
 
 Runs comprehensive static, unit/negative, E2E, and regression checks against
 all `_ai-ops/scripts/` in Cloud Sandbox:
   - --quick: Static lint/format/type checks + non-ASCII --slug guard + Go/Rust boundary & cycle tests
-    + bootstrap v6.4 probe + dotfile sync & zero-redaction static guard
+    + bootstrap v7.0 probe + dotfile sync & zero-redaction static guard
   - --full (default): Everything in --quick + one-flag visual baseline & Chromium CI regression E2E
     + --with-db 4-profile E2E + all 7 profiles L1-L4 + sync-manifest & L4 secret/supply-chain regressions
     + register-project.py & config-driven coverageThreshold E2E
@@ -207,7 +207,10 @@ def suite_visual_baseline_e2e() -> str:
         vis_wf = (repo / ".github" / "workflows" / "visual-regression.yml").read_text(
             encoding="utf-8"
         )
-        assert "workflow_dispatch" in vis_wf and "upload-artifact@v4" in vis_wf
+        assert (
+            "workflow_dispatch" in vis_wf
+            and "upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02" in vis_wf
+        )
         assert "--headless=new" in vis_wf and "--screenshot=" in vis_wf
 
         # One-flag --update-baseline without explicit --baseline must auto-populate .ai-ops/visual-baselines
@@ -431,6 +434,7 @@ def suite_sync_manifest_and_l4() -> str:
                 str(SCRIPTS_DIR / "secret-and-diff-audit.py"),
                 "--repo",
                 str(repo),
+                "--allow-deps",
                 "--supply-chain-audit",
             ],
             env=no_audit_env,
@@ -448,6 +452,7 @@ def suite_sync_manifest_and_l4() -> str:
                     str(SCRIPTS_DIR / "secret-and-diff-audit.py"),
                     "--repo",
                     str(repo),
+                    "--allow-deps",
                     "--supply-chain-audit",
                 ]
             )
@@ -601,13 +606,13 @@ def suite_bootstrap_probe() -> str:
             "--strict-tools",
         ]
     )
-    assert "[Sandbox Ready v6.4]" in p.stdout
-    json_blob = p.stdout.split("[Sandbox Ready v6.4]")[0].strip()
+    assert "[Sandbox Ready v7.0]" in p.stdout
+    json_blob = p.stdout.split("[Sandbox Ready v7.0]")[0].strip()
     data = json.loads(json_blob)
     assert data["profile"] == "fullstack-api"
     assert data["degradedTools"] == []
     assert "pipAudit" in data["runtime"]
-    return f"bootstrap v6.4 probe verified (pipAudit={data['runtime']['pipAudit']})"
+    return f"bootstrap v7.0 probe verified (pipAudit={data['runtime']['pipAudit']})"
 
 
 def suite_dotfile_sync_and_redaction_guard() -> str:
@@ -728,7 +733,7 @@ def suite_register_project_and_coverage_config() -> str:
         reg_path.write_text(
             json.dumps(
                 {
-                    "schemaVersion": 6,
+                    "schemaVersion": 7,
                     "workspaceRoot": "/tmp/repos",
                     "projects": [],
                 },
@@ -896,6 +901,7 @@ def suite_register_project_and_coverage_config() -> str:
                 str(SCRIPTS_DIR / "run-gates.py"),
                 "--repo",
                 str(cov_repo),
+                "--allow-governance",
             ]
         )
         assert json.loads(p_cov_pass.stdout)["passed"] is True
@@ -912,7 +918,7 @@ def suite_termux_tunnel_e2e() -> str:
         mock_cf.write_text(
             "#!/usr/bin/env bash\n"
             'if [[ "$1" == "--version" ]]; then echo \'cloudflared version 2026.1.0\'; exit 0; fi\n'
-            'echo "MOCK_CF_ARGS: $*"\n',
+            'echo "MOCK_CF_ARGS: $* | ENV_TOKEN=${TUNNEL_TOKEN:-}"\n',
             encoding="utf-8",
         )
         mock_cf.chmod(0o755)
@@ -956,7 +962,8 @@ def suite_termux_tunnel_e2e() -> str:
         )
 
         p_named_once = _run(["bash", tunnel_sh, "start", "--once"], env=named_env)
-        assert "run --token dummy-test-token-value" in p_named_once.stdout
+        assert "--token" not in p_named_once.stdout
+        assert "ENV_TOKEN=dummy-test-token-value" in p_named_once.stdout
 
         # 4. negative tests: invalid port, invalid protocol, missing binary
         _run(
@@ -980,9 +987,102 @@ def suite_termux_tunnel_e2e() -> str:
     )
 
 
+def suite_v7_hardening_guards() -> str:
+    with tempfile.TemporaryDirectory(prefix="st-v7-") as tmp:
+        root = Path(tmp)
+        # 1. boundary-check.py catches multi-line TS import & fails on empty scan
+        b_repo = root / "b-repo"
+        (b_repo / "src" / "core").mkdir(parents=True)
+        (b_repo / "src" / "app").mkdir(parents=True)
+        (b_repo / "src" / "core" / "bad.ts").write_text(
+            'import {\n  secretApp\n} from "../app/main";\nexport const x = secretApp;\n',
+            encoding="utf-8",
+        )
+        p_b = _run(
+            [
+                sys.executable,
+                str(SCRIPTS_DIR / "boundary-check.py"),
+                "--repo",
+                str(b_repo),
+            ],
+            expect_ok=False,
+        )
+        b_res = json.loads(p_b.stdout)
+        assert b_res["passed"] is False and len(b_res["violations"]) >= 1
+
+        empty_repo = root / "empty-repo"
+        (empty_repo / "src" / "services").mkdir(parents=True)
+        (empty_repo / "src" / "services" / "unmapped.ts").write_text(
+            "export const ok = 1;\n", encoding="utf-8"
+        )
+        p_empty = _run(
+            [
+                sys.executable,
+                str(SCRIPTS_DIR / "boundary-check.py"),
+                "--repo",
+                str(empty_repo),
+            ],
+            expect_ok=False,
+        )
+        assert json.loads(p_empty.stdout)["emptyScanError"] is True
+
+        # 2. secret-and-diff-audit.py: security sink not waivable by inline ignore + protected_file_edit is blocking error
+        s_repo = root / "s-repo"
+        s_repo.mkdir()
+        _run(["git", "-C", str(s_repo), "init", "-q"])
+        _run(["git", "-C", str(s_repo), "config", "user.email", "t@t.local"])
+        _run(["git", "-C", str(s_repo), "config", "user.name", "T"])
+        (s_repo / "app.ts").write_text("export const ok = 1;\n", encoding="utf-8")
+        _run(["git", "-C", str(s_repo), "add", "."])
+        _run(["git", "-C", str(s_repo), "commit", "-q", "-m", "init"])
+
+        (s_repo / "app.ts").write_text(
+            "export const bad = "
+            + "ev"
+            + "al('1+1'); // ai-ops-audit-ignore: try-bypass\n",
+            encoding="utf-8",
+        )
+        p_sink = _run(
+            [
+                sys.executable,
+                str(SCRIPTS_DIR / "secret-and-diff-audit.py"),
+                "--repo",
+                str(s_repo),
+            ],
+            expect_ok=False,
+        )
+        sink_rules = {e["rule"] for e in json.loads(p_sink.stdout)["errors"]}
+        assert "security:dangerous_js_eval" in sink_rules
+
+        # 3. sync-manifest.py rejects empty patchSha256
+        bad_bundle = root / "bad-bundle"
+        bad_bundle.mkdir()
+        (bad_bundle / "sync.patch").write_text("", encoding="utf-8")
+        (bad_bundle / "sync-manifest.json").write_text(
+            json.dumps({"baseCommit": "", "patchSha256": "", "files": []}),
+            encoding="utf-8",
+        )
+        p_sm = _run(
+            [
+                sys.executable,
+                str(SCRIPTS_DIR / "sync-manifest.py"),
+                "apply",
+                "--repo",
+                str(s_repo),
+                "--bundle",
+                str(bad_bundle),
+                "--dry-run",
+            ],
+            expect_ok=False,
+        )
+        assert json.loads(p_sm.stdout)["passed"] is False
+
+    return "v7.0 multi-line boundary, non-waivable security sink, empty-scan & sync-manifest guards verified"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Meta-CI self-test & regression harness for _ai-ops (v6.4)."
+        description="Meta-CI self-test & regression harness for _ai-ops (v7.0)."
     )
     parser.add_argument(
         "--quick",
@@ -1004,6 +1104,7 @@ def main() -> int:
         ("bootstrap_probe", suite_bootstrap_probe),
         ("dotfile_sync_and_redaction_guard", suite_dotfile_sync_and_redaction_guard),
         ("termux_tunnel_e2e", suite_termux_tunnel_e2e),
+        ("v7_hardening_guards", suite_v7_hardening_guards),
     ]
     if not args.quick:
         plan.extend(
@@ -1039,6 +1140,8 @@ def main() -> int:
             OSError,
             ValueError,
             KeyError,
+            RuntimeError,
+            subprocess.SubprocessError,
             json.JSONDecodeError,
         ) as exc:
             all_ok = False
@@ -1052,7 +1155,7 @@ def main() -> int:
             )
 
     report: dict[str, Any] = {
-        "schemaVersion": 6,
+        "schemaVersion": 7,
         "mode": "quick" if args.quick else "full",
         "passed": all_ok,
         "totalDurationSec": round(time.monotonic() - t0, 2),

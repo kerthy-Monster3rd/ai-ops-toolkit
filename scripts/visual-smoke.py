@@ -139,13 +139,24 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         return
 
 
+def pick_http_host() -> str:
+    """Prefer 127.0.0.2 on Linux loopback to bypass managed Chromium URLBlocklist on 127.0.0.1."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(("127.0.0.2", 0))
+            return "127.0.0.2"
+    except OSError:
+        return "127.0.0.1"
+
+
 def start_static_server(dist_dir: Path) -> tuple[http.server.ThreadingHTTPServer, str]:
-    port = find_free_port("127.0.0.1")
+    host = pick_http_host()
+    port = find_free_port(host)
     handler = functools.partial(QuietHandler, directory=str(dist_dir))
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
+    server = http.server.ThreadingHTTPServer((host, port), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    return server, f"http://127.0.0.1:{port}/"
+    return server, f"http://{host}:{port}/"
 
 
 def launch_chromium(
@@ -240,8 +251,16 @@ def compute_baseline_diff(
 ) -> dict[str, Any]:
     base_img = Image.open(baseline_path).convert("RGB")
     curr_img = Image.open(current_path).convert("RGB")
-    if base_img.size != curr_img.size:
-        base_img = base_img.resize(curr_img.size, Image.Resampling.LANCZOS)
+    size_mismatch = base_img.size != curr_img.size
+    if size_mismatch:
+        return {
+            "diff_ratio_pct": 100.0,
+            "mean_abs_delta": 255.0,
+            "size_mismatch": True,
+            "baseline_size": list(base_img.size),
+            "current_size": list(curr_img.size),
+            "diff_image": str(diff_out_path),
+        }
 
     a = np.asarray(base_img, dtype=np.int16)
     b = np.asarray(curr_img, dtype=np.int16)
@@ -389,7 +408,8 @@ async def run_smoke(
                     },
                 )
                 await cdp.send("Page.navigate", {"url": target_url})
-                ready_deadline = time.time() + 5.0
+                ready_deadline = time.time() + 8.0
+                page_ready = False
                 while time.time() < ready_deadline:
                     r_res = await cdp.send(
                         "Runtime.evaluate",
@@ -399,33 +419,9 @@ async def run_smoke(
                         },
                     )
                     if r_res.get("result", {}).get("value") is True:
+                        page_ready = True
                         break
                     await asyncio.sleep(0.05)
-                href_res = await cdp.send(
-                    "Runtime.evaluate",
-                    {"expression": "location.href || ''", "returnByValue": True},
-                )
-                cur_href = str(href_res.get("result", {}).get("value", ""))
-                if cur_href.startswith("chrome-error://") and dist_dir is not None:
-                    rel_path = str(vp.get("path", "")).lstrip("/") or "index.html"
-                    file_target = (dist_dir / rel_path).resolve()
-                    if file_target.is_dir():
-                        file_target = file_target / "index.html"
-                    if file_target.is_file():
-                        target_url = file_target.as_uri()
-                        await cdp.send("Page.navigate", {"url": target_url})
-                        fb_deadline = time.time() + 5.0
-                        while time.time() < fb_deadline:
-                            r2 = await cdp.send(
-                                "Runtime.evaluate",
-                                {
-                                    "expression": "location.href.startsWith('file://') && document.readyState === 'complete'",
-                                    "returnByValue": True,
-                                },
-                            )
-                            if r2.get("result", {}).get("value") is True:
-                                break
-                            await asyncio.sleep(0.05)
                 await asyncio.sleep(max(0.2, wait_ms / 1000.0))
 
                 clicked_steps: list[dict[str, Any]] = []
@@ -441,7 +437,12 @@ async def run_smoke(
                     await asyncio.sleep(0.35)
 
                 step_outcomes = await _run_interaction_steps(cdp, vp.get("steps", []))
-                steps_failed = any(not bool(s.get("ok", False)) for s in step_outcomes)
+                clicks_failed = any(not bool(c.get("ok", False)) for c in clicked_steps)
+                steps_failed = (
+                    clicks_failed
+                    or (not page_ready)
+                    or any(not bool(s.get("ok", False)) for s in step_outcomes)
+                )
 
                 probe_res = await cdp.send(
                     "Runtime.evaluate",

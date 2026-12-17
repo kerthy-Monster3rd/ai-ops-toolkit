@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic SHA-256 Sync Manifest, Patch-Bundle, Private Repo Bridge & Hygiene Auditor (v6.4).
+"""Deterministic SHA-256 Sync Manifest, Patch-Bundle, Private Repo Bridge & Hygiene Auditor (v7.0).
 
 Supports:
   - generate / verify: exact SHA-256 file manifests (upsert + delete) and whitelisted `git add -- <paths>`
@@ -46,7 +46,11 @@ def _normalize_rel(rel: str) -> str:
     norm = rel.replace("\\", "/")
     while norm.startswith("./"):
         norm = norm[2:]
-    return norm.lstrip("/")
+    norm = norm.lstrip("/")
+    parts = [p for p in norm.split("/") if p]
+    if ".." in parts:
+        raise ValueError(f"Path traversal not allowed: {rel}")
+    return "/".join(parts)
 
 
 def _git_rev_parse(repo: Path, ref: str) -> str | None:
@@ -353,7 +357,40 @@ def cmd_apply(
         return 1
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not dry_run:
+        dirty_proc = subprocess.run(
+            ["git", "-C", str(resolved_repo), "status", "--porcelain"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if dirty_proc.stdout.strip():
+            print(
+                json.dumps(
+                    {
+                        "schemaVersion": 7,
+                        "passed": False,
+                        "stage": "dirty_working_tree",
+                        "error": "Target repo has uncommitted changes; clean or stash before apply.",
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            return 1
     expected_base = str(manifest.get("baseCommit", "")).strip()
+    if not expected_base and not ignore_base_commit:
+        print(
+            json.dumps(
+                {
+                    "schemaVersion": 7,
+                    "passed": False,
+                    "stage": "missing_base_commit",
+                    "error": "Manifest missing baseCommit; pass --ignore-base-commit to override.",
+                }
+            )
+        )
+        return 1
     if expected_base and not ignore_base_commit:
         actual_head = _git_rev_parse(resolved_repo, "HEAD") or ""
         if actual_head != expected_base:
@@ -374,9 +411,9 @@ def cmd_apply(
             return 1
 
     patch_bytes = patch_path.read_bytes()
-    expected_patch_sha = str(manifest.get("patchSha256", ""))
+    expected_patch_sha = str(manifest.get("patchSha256", "")).strip()
     actual_patch_sha = sha256_bytes(patch_bytes)
-    if expected_patch_sha and actual_patch_sha != expected_patch_sha:
+    if not expected_patch_sha or actual_patch_sha != expected_patch_sha:
         print(
             json.dumps(
                 {

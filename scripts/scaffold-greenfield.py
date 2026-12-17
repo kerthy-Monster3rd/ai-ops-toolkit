@@ -175,8 +175,8 @@ jobs:
     name: L1-L2 Python Gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
       - name: Install tools
@@ -209,8 +209,8 @@ jobs:
     name: L1-L2 Python API + Web Gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
       - name: Install tools
@@ -245,7 +245,7 @@ jobs:
     name: Static Web UI Artifact Gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Verify static entry
         run: test -f dist/index.html && test -f visual-smoke.json
 """
@@ -270,8 +270,8 @@ jobs:
     name: L1-L2 Monorepo TS Gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
       - name: Enable pnpm
@@ -302,8 +302,8 @@ jobs:
     name: L1-L2 Go Gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.22"
       - name: Run L1-L2 gate
@@ -330,7 +330,7 @@ jobs:
     name: L1-L2 Rust Gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: rustfmt, clippy
@@ -357,8 +357,8 @@ jobs:
     name: L1-L2 TypeScript / Node Gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
       - name: Install dependencies (if lockfile exists)
@@ -396,8 +396,8 @@ jobs:
     name: Visual Regression ({name})
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
       - name: Install headless visual dependencies
@@ -417,7 +417,7 @@ jobs:
           fi
       - name: Upload visual regression artifacts
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: visual-regression-artifacts
           path: .visual-ci-out/
@@ -427,7 +427,7 @@ jobs:
 
 def write_ai_ops_config(dest: Path, profile: str, with_db: bool = False) -> None:
     cfg: dict[str, object] = {
-        "schemaVersion": 6,
+        "schemaVersion": 7,
         "profile": profile,
         "layers": ["core", "domain", "adapters", "app"],
     }
@@ -1064,7 +1064,7 @@ def render_integration_db_workflow(profile: str, slug: str) -> str:
     db_url = _dev_postgres_url(db_name)
     if profile in ("python", "fullstack-api"):
         setup_and_run = (
-            "      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5\n"
+            "      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0\n"
             "        with:\n"
             '          python-version: "3.11"\n'
             "      - name: Install test tools\n"
@@ -1079,7 +1079,7 @@ def render_integration_db_workflow(profile: str, slug: str) -> str:
         )
     elif profile == "ts-node":
         setup_and_run = (
-            "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4\n"
+            "      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0\n"
             "        with:\n"
             '          node-version: "22"\n'
             "      - name: Verify Postgres & Redis readiness and run DB tests\n"
@@ -1092,7 +1092,7 @@ def render_integration_db_workflow(profile: str, slug: str) -> str:
         )
     else:
         setup_and_run = (
-            "      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5\n"
+            "      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0\n"
             "        with:\n"
             '          go-version: "1.22"\n'
             "      - name: Verify Postgres & Redis readiness and run DB tests\n"
@@ -1145,7 +1145,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 {setup_and_run}"""
 
 
@@ -1491,7 +1491,7 @@ def scaffold_db_layer(dest: Path, profile: str, slug: str, pkg: str) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Scaffold a commercial-grade Greenfield 0 -> 1 repository (v6.3)."
+        description="Scaffold a commercial-grade Greenfield 0 -> 1 repository (v7.0)."
     )
     parser.add_argument(
         "--dest",
@@ -1532,7 +1532,7 @@ def main() -> int:
         print(
             json.dumps(
                 {
-                    "schemaVersion": 6,
+                    "schemaVersion": 7,
                     "passed": False,
                     "error": str(exc),
                 },
@@ -1547,7 +1547,7 @@ def main() -> int:
         print(
             json.dumps(
                 {
-                    "schemaVersion": 6,
+                    "schemaVersion": 7,
                     "passed": False,
                     "error": f"--with-db is only supported for profiles {list(DB_SUPPORTED_PROFILES)}, got {args.profile!r}.",
                 },
@@ -1646,7 +1646,7 @@ def main() -> int:
     print(
         json.dumps(
             {
-                "schemaVersion": 6,
+                "schemaVersion": 7,
                 "passed": True,
                 "name": args.name,
                 "slug": slug,

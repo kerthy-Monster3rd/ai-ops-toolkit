@@ -88,7 +88,7 @@ REPO_URL_RE = re.compile(r"^(https://[^\s/]+/[^\s]+|git@[^\s:]+:[^\s]+)$")
 
 def load_registry(path: Path) -> dict[str, Any]:
     if not path.is_file():
-        return {"schemaVersion": 6, "projects": []}
+        return {"schemaVersion": 7, "projects": []}
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise TypeError(f"Invalid registry JSON root in {path}")

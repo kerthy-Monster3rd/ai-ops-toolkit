@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-Coupling Headless Chromium CDP Visual & Regression Smoke Runner (v6.1).
+"""Zero-Coupling Headless Chromium CDP Visual & Regression Smoke Runner (v7.0).
 
 Works on ANY web app without adding Playwright/Puppeteer to project dependencies.
 Uses only Python stdlib + pre-installed websockets, Pillow (PIL), numpy, and system Chromium.
@@ -114,17 +114,30 @@ LAYOUT_PROBE_JS = r"""
 
 
 def find_chromium() -> str:
-    for cand in (
-        "/usr/bin/chromium",
-        "/usr/bin/chromium-browser",
-        "/usr/bin/google-chrome",
+    env_bin = os.environ.get("CHROMIUM_BIN", "").strip()
+    if env_bin:
+        found = shutil.which(env_bin) or (
+            env_bin if os.path.isfile(env_bin) and os.access(env_bin, os.X_OK) else None
+        )
+        if found:
+            return found
+    for name in (
+        "google-chrome",
+        "google-chrome-stable",
+        "chromium",
+        "chromium-browser",
     ):
-        if os.path.isfile(cand) and os.access(cand, os.X_OK):
-            return cand
-    for name in ("chromium", "chromium-browser", "google-chrome"):
         found = shutil.which(name)
         if found:
             return found
+    for cand in (
+        "/usr/bin/google-chrome",
+        "/usr/bin/google-chrome-stable",
+        "/usr/bin/chromium",
+        "/usr/bin/chromium-browser",
+    ):
+        if os.path.isfile(cand) and os.access(cand, os.X_OK):
+            return cand
     raise FileNotFoundError("No Chromium/Chrome binary found in PATH")
 
 
@@ -160,35 +173,65 @@ def start_static_server(dist_dir: Path) -> tuple[http.server.ThreadingHTTPServer
 
 
 def launch_chromium(
-    chromium_bin: str, debug_port: int, user_data_dir: str
+    chromium_bin: str,
+    debug_port: int,
+    user_data_dir: str,
+    stderr_path: Path | None = None,
 ) -> subprocess.Popen[bytes]:
     cmd = [
         chromium_bin,
         "--headless=new",
         "--no-sandbox",
+        "--disable-setuid-sandbox",
         "--disable-gpu",
         "--disable-dev-shm-usage",
+        "--no-first-run",
+        "--no-default-browser-check",
         "--allow-file-access-from-files",
+        "--remote-debugging-address=127.0.0.1",
         f"--remote-debugging-port={debug_port}",
         f"--user-data-dir={user_data_dir}",
         "about:blank",
     ]
+    if stderr_path is not None:
+        with stderr_path.open("wb") as stderr_fp:
+            return subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=stderr_fp)
     return subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def wait_for_cdp_ws(debug_port: int, timeout_sec: float = 15.0) -> str:
+def wait_for_cdp_ws(
+    debug_port: int,
+    timeout_sec: float = 20.0,
+    proc: subprocess.Popen[bytes] | None = None,
+    stderr_path: Path | None = None,
+) -> str:
     deadline = time.time() + timeout_sec
     url = f"http://127.0.0.1:{debug_port}/json/list"
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     while time.time() < deadline:
+        if proc is not None and proc.poll() is not None:
+            err_tail = ""
+            if stderr_path is not None and stderr_path.exists():
+                err_tail = stderr_path.read_text(encoding="utf-8", errors="replace")[
+                    -1000:
+                ]
+            raise RuntimeError(
+                f"Chromium exited early with code {proc.returncode}: {err_tail}"
+            )
         try:
-            with urllib.request.urlopen(url, timeout=1.5) as resp:
+            with opener.open(url, timeout=1.5) as resp:
                 pages = json.loads(resp.read().decode("utf-8"))
                 for page in pages:
                     if page.get("type") == "page" and page.get("webSocketDebuggerUrl"):
                         return str(page["webSocketDebuggerUrl"])
         except (OSError, urllib.error.URLError, json.JSONDecodeError, ValueError):
             time.sleep(0.2)
-    raise TimeoutError(f"Timed out waiting for Chromium CDP on port {debug_port}")
+    err_tail = ""
+    if stderr_path is not None and stderr_path.exists():
+        err_tail = stderr_path.read_text(encoding="utf-8", errors="replace")[-1000:]
+    raise TimeoutError(
+        f"Timed out waiting for Chromium CDP on port {debug_port} | stderr={err_tail}"
+    )
 
 
 class CdpClient:
@@ -373,12 +416,15 @@ async def run_smoke(
     chromium_bin = find_chromium()
     debug_port = find_free_port("127.0.0.1")
     user_data_dir = tempfile.mkdtemp(prefix="visual-smoke-")
-    proc = launch_chromium(chromium_bin, debug_port, user_data_dir)
+    stderr_log = Path(user_data_dir) / "chromium-stderr.log"
+    proc = launch_chromium(
+        chromium_bin, debug_port, user_data_dir, stderr_path=stderr_log
+    )
     results: list[dict[str, Any]] = []
     shots: list[tuple[str, Path]] = []
 
     try:
-        ws_url = wait_for_cdp_ws(debug_port)
+        ws_url = wait_for_cdp_ws(debug_port, proc=proc, stderr_path=stderr_log)
         async with websockets.connect(ws_url, max_size=32 * 1024 * 1024) as ws:
             cdp = CdpClient(ws)
             await cdp.send("Page.enable")
@@ -529,7 +575,7 @@ async def run_smoke(
                 )
             )
             return {
-                "schemaVersion": 6,
+                "schemaVersion": 7,
                 "passed": passed,
                 "url": url,
                 "console_errors": len(cdp.console_errors),
@@ -553,7 +599,7 @@ async def run_smoke(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Universal headless Chromium CDP visual & regression smoke runner (v6.1)."
+        description="Universal headless Chromium CDP visual & regression smoke runner (v7.0)."
     )
     parser.add_argument(
         "--dist", type=Path, help="Static build directory to serve on localhost."

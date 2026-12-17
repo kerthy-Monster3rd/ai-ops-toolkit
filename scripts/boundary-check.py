@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Universal Layered Architecture Boundary & Cycle Gate (v6.1).
+"""Universal Layered Architecture Boundary & Cycle Gate (v7.0).
 
 Enforces one-way dependency rules (e.g. core -> domain -> adapters -> app)
 and acyclicity across Python, JS/TS, Go, and Rust repositories using `.ai-ops.json`
@@ -533,7 +533,7 @@ def check_repo_boundaries(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Enforce one-way architectural layer boundaries and acyclicity (v6.1)."
+        description="Enforce one-way architectural layer boundaries and acyclicity (v7.0)."
     )
     parser.add_argument("--repo", type=Path, default=Path("."))
     parser.add_argument(

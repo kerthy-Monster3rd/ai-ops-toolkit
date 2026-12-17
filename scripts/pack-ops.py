@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic _ai-ops Bundle Packer & Unpacker (v5.1).
+"""Deterministic _ai-ops Bundle Packer & Unpacker (v7.0).
 
 Packs `_ai-ops/{scripts,profiles,templates}` into a SHA-256 verified
 deterministic gzip/tar bundle with optional chunking (`--chunk-bytes`)
@@ -26,6 +26,7 @@ INCLUDE_DIRS = ("scripts", "profiles", "templates")
 INCLUDE_ROOT_FILES = (
     "README.md",
     "CHECKLIST.md",
+    "AGENT_ORCHESTRATION.md",
     "TOOLBOX.md",
     "GREENFIELD.md",
     "SECURITY_AND_SYNC.md",
@@ -123,7 +124,7 @@ def cmd_pack(
             start = (chunk_index - 1) * chunk_bytes
             chunk_data = b64[start : start + chunk_bytes]
             chunk_obj: dict[str, Any] = {
-                "schemaVersion": 5,
+                "schemaVersion": 7,
                 "chunkIndex": chunk_index,
                 "totalChunks": total_chunks,
                 "archiveSha256": payload["archiveSha256"],
@@ -147,7 +148,7 @@ def cmd_pack(
                 start = (idx - 1) * chunk_bytes
                 chunk_data = b64[start : start + chunk_bytes]
                 chunk_obj = {
-                    "schemaVersion": 5,
+                    "schemaVersion": 7,
                     "chunkIndex": idx,
                     "totalChunks": total_chunks,
                     "archiveSha256": payload["archiveSha256"],
@@ -229,7 +230,7 @@ def _unpack_bundle_dict(bundle: dict[str, Any], dest_dir: Path) -> int:
             mismatches.append({"path": rel, "reason": "sha256_mismatch"})
 
     result = {
-        "schemaVersion": 5,
+        "schemaVersion": 7,
         "passed": len(mismatches) == 0,
         "dest": str(dest_resolved),
         "fileCount": len(bundle.get("files", [])),
@@ -276,7 +277,7 @@ def cmd_unpack(
             if "files" in c:
                 files_meta = c["files"]
         bundle = {
-            "schemaVersion": 5,
+            "schemaVersion": 7,
             "archiveSha256": expected_archive_sha,
             "files": files_meta,
             "archiveBase64": "".join(parts),

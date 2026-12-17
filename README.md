@@ -26,7 +26,7 @@ python3 _ai-ops/scripts/bootstrap.py --profile auto --ensure-tools
   cp _ai-ops/PROJECTS.example.json _ai-ops/PROJECTS.json
   python3 _ai-ops/scripts/register-project.py list
   ```
-- **Meta-CI Full Self-Test (10 suites)**:
+- **Meta-CI Full Self-Test (13 suites)**:
   ```bash
   python3 _ai-ops/scripts/self-test.py
   ```

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 7,
+  "profile": "python",
+  "gates": {
+    "lint": "ruff check scripts/ && ruff format --check scripts/",
+    "typecheck": "pyright scripts/",
+    "test": "python3 scripts/self-test.py"
+  },
+  "protectedPaths": [
+    ".github/workflows/**",
+    ".github/dependabot.yml",
+    ".ai-ops.json",
+    "AGENT_ORCHESTRATION.md",
+    "CHECKLIST.md",
+    "SECURITY_AND_SYNC.md",
+    "TOOLBOX.md"
+  ]
+}
